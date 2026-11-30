@@ -224,8 +224,7 @@ func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     }
     if type == .keyDown, leftControlHeld,
        event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
-       let direction = Direction.allCases.first(where: { $0.keyCode == code }),
-       WorkspaceMove.isAvailable {
+       let direction = Direction.allCases.first(where: { $0.keyCode == code }) {
         let destination: WorkspaceMove.Destination?
         switch modifiers {
         case [.maskControl, .maskCommand] where direction == .left || direction == .right:
@@ -235,7 +234,7 @@ func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         default:
             destination = nil
         }
-        if let destination {
+        if let destination, WorkspaceMove.isAvailable {
             workspaceKeysDown.insert(code)
             DispatchQueue.main.async { WorkspaceMove.perform(destination) }
             return nil
@@ -259,7 +258,10 @@ if !AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary) {
 
 func installTap() {
     let keyEvents = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
-    tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+    // Keep Tahoe's native Space navigation off the hardware event tap.
+    let isTahoe = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26
+    let location: CGEventTapLocation = isTahoe ? .cgSessionEventTap : .cghidEventTap
+    tap = CGEvent.tapCreate(tap: location, place: .headInsertEventTap, options: .defaultTap,
                             eventsOfInterest: keyEvents,
                             callback: { _, type, event, _ in handle(type, event) }, userInfo: nil)
     guard let tap else {
@@ -268,7 +270,7 @@ func installTap() {
     }
     CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
     CGEvent.tapEnable(tap: tap, enable: true)
-    log.notice("event tap installed")
+    log.notice("event tap installed at \(isTahoe ? "session" : "HID", privacy: .public) level")
 }
 
 installTap()

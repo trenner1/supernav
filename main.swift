@@ -258,10 +258,7 @@ if !AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary) {
 
 func installTap() {
     let keyEvents = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
-    // Keep Tahoe's native Space navigation off the hardware event tap.
-    let isTahoe = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26
-    let location: CGEventTapLocation = isTahoe ? .cgSessionEventTap : .cghidEventTap
-    tap = CGEvent.tapCreate(tap: location, place: .headInsertEventTap, options: .defaultTap,
+    tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
                             eventsOfInterest: keyEvents,
                             callback: { _, type, event, _ in handle(type, event) }, userInfo: nil)
     guard let tap else {
@@ -270,8 +267,12 @@ func installTap() {
     }
     CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
     CGEvent.tapEnable(tap: tap, enable: true)
-    log.notice("event tap installed at \(isTahoe ? "session" : "HID", privacy: .public) level")
+    log.notice("event tap installed")
 }
 
-installTap()
+if ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26 {
+    TahoeHotKeys.install()
+} else {
+    installTap()
+}
 app.run()

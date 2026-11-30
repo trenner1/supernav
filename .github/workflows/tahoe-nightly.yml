@@ -1,7 +1,7 @@
 name: Tahoe nightly
 on:
   push:
-    tags: ['nightly-20261130-tahoe']
+    tags: ['nightly-20261130-tahoe-2']
 
 permissions:
   contents: read
@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" build/release/SuperNav-Tahoe-Nightly.dmg --verify-tag --prerelease --latest=false \
             --title "SuperNav Tahoe Nightly" \
-            --notes "Test build for Space-switch tearing on macOS Tahoe. Quit the running copy of SuperNav, open the disk image, and launch SuperNav.app from the image to test Control plus Left or Right."
+            --notes "Test build using registered system shortcuts in place of the keyboard event tap on macOS Tahoe. Quit the running copy of SuperNav, open the disk image, and launch SuperNav.app from the image to test Control plus Left or Right."
       - name: Remove temporary credentials
         if: always()
         run: |

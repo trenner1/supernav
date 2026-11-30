@@ -8,43 +8,33 @@
   <img alt="Universal" src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-2fd6a7">
 </p>
 
-SuperNav brings the Pop!_OS habit of hopping around your desk with the keyboard to macOS. Hold left Control and an arrow key to jump to the next monitor. The cursor follows, and the top window there gets focus, so you can start typing straight away.
+SuperNav brings the Pop!_OS habit of hopping around your desk with the keyboard to macOS. Hold left Control and Shift, then press an arrow key to jump to the next monitor. The cursor follows, and the top window there gets focus, so you can start typing straight away.
 
 ## Shortcuts
 
 <p align="center">
-  <img src="docs/shortcuts.svg" alt="Shortcuts: left Control + up/down for stacked monitors, left Control + Shift + left/right for side-by-side monitors, Control + left/right for workspaces" width="100%">
+  <img src="docs/shortcuts.svg" alt="Shortcuts: left Control + Shift + arrows for monitor jumps, Control + left/right for switching Spaces" width="100%">
 </p>
 
 | Keys | Action |
 | --- | --- |
-| <kbd>⌃ left</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Jump to the monitor above or below |
-| <kbd>⌃ left</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Jump to the monitor on the left or right |
+| <kbd>⌃ left</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> / <kbd>↑</kbd> / <kbd>↓</kbd> | Jump to the monitor in that direction |
 | <kbd>⌃ left</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> | Jump back to the previous monitor and window |
 | <kbd>⌃</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Switch workspace on the current monitor (built into macOS) |
+| <kbd>⌃</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Open Mission Control or App Exposé (built into macOS) |
 
 Jump Back remembers the monitor and focused window you left on a SuperNav jump. Press it again to toggle back. If the old window is unavailable, SuperNav focuses the frontmost window on that monitor. If the monitor is disconnected, the shortcut does nothing.
 
-Right Control is left alone, so <kbd>⌃ right</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> still opens Mission Control and App Exposé.
-
-
 ### Move a workspace
 
-Choose **Arrange Workspaces…** from SuperNav’s menu to open Mission Control,
-then hover over a Space thumbnail in the Spaces bar. If the bar is collapsed,
-move your pointer to the top edge of the display.
+Press <kbd>⌃ left</kbd> <kbd>⌘</kbd> <kbd>←</kbd> or <kbd>→</kbd> to move
+the active full-screen Space one slot left or right on its display. It can
+move past regular desktops, and focus stays on the same Space. When the Spaces
+bar is open in Mission Control, the same shortcut moves the selected thumbnail
+on the display you’re using.
 
-| Keys | Action |
-| --- | --- |
-| <kbd>⌃ left</kbd> <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Move that Space one position left or right on its display |
-| <kbd>⌃ left</kbd> <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> / <kbd>↑</kbd> / <kbd>↓</kbd> | Move that Space to the end of the Spaces bar on the neighboring display |
-
-SuperNav uses your saved screen arrangement to choose the neighboring display.
-Cross-display moves require **Displays have separate Spaces** and at least two
-Spaces on the source display. Mission Control applies macOS's usual rules for
-moving Spaces. Keep the pointer still while the thumbnail moves. To keep a
-manual order, turn off **Automatically rearrange Spaces based on most recent
-use** in **System Settings → Desktop & Dock**.
+Add Shift and press an arrow to move the Space to a neighboring monitor. The
+pointer and focus follow it.
 
 ## Install
 

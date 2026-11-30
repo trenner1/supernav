@@ -1,0 +1,79 @@
+name: Tahoe nightly
+on:
+  push:
+    tags: ['nightly-20261130-tahoe']
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      NOTARY_PROFILE: supernav-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Import signing identity and notarization credentials
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/supernav-signing.keychain-db"
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -P "$CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          curl --fail --silent --show-error --location https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$keychain"
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p')
+          test -n "$identity"
+          test "$(printf '%s\n' "$identity" | wc -l | tr -d ' ')" = 1
+          [[ "$identity" == *"($APPLE_TEAM_ID)" ]]
+          echo "RELEASE_IDENTITY=$identity" >> "$GITHUB_ENV"
+          xcrun notarytool store-credentials "$NOTARY_PROFILE" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" --keychain "$keychain"
+          rm -f "$RUNNER_TEMP/signing.p12"
+      - name: Build, sign, notarize, and verify
+        run: make release
+      - name: Sign, notarize, and verify the disk image
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/nightly-dmg"
+          image="build/release/SuperNav-Tahoe-Nightly.dmg"
+          mkdir -p "$staging"
+          ditto build/release/SuperNav.app "$staging/SuperNav.app"
+          hdiutil create -volname "SuperNav Tahoe Nightly" -srcfolder "$staging" -format UDZO "$image"
+          codesign --timestamp --identifier local.supernav.nightly.dmg --sign "$RELEASE_IDENTITY" "$image"
+          xcrun notarytool submit "$image" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json > "$RUNNER_TEMP/dmg-notarization.json"
+          test "$(plutil -extract status raw -o - "$RUNNER_TEMP/dmg-notarization.json")" = Accepted
+          xcrun stapler staple "$image"
+          xcrun stapler validate "$image"
+          codesign --verify --verbose=2 "$image"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$image"
+          shasum -a 256 "$image"
+      - name: Publish the nightly prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" build/release/SuperNav-Tahoe-Nightly.dmg --verify-tag --prerelease --latest=false \
+            --title "SuperNav Tahoe Nightly" \
+            --notes "Test build for Space-switch tearing on macOS Tahoe. Quit the running copy of SuperNav, open the disk image, and launch SuperNav.app from the image to test Control plus Left or Right."
+      - name: Remove temporary credentials
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/supernav-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/signing.p12"

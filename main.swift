@@ -42,8 +42,8 @@ struct MonitorVisit {
     }
 }
 
-func visibleWindows() -> [Window] {
-    let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+func visibleWindows(onScreenOnly: Bool = true) -> [Window] {
+    let options: CGWindowListOption = onScreenOnly ? [.optionOnScreenOnly, .excludeDesktopElements] : [.excludeDesktopElements]
     guard let entries = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return [] }
     return entries.compactMap { entry in
         guard entry[kCGWindowLayer as String] as? Int == 0,
@@ -129,7 +129,7 @@ func currentMonitor() -> CGDirectDisplayID? {
     return display(containing: cursor)
 }
 
-func focusedWindow(on monitor: CGDirectDisplayID, in windows: [Window]) -> Window? {
+func focusedWindow(in windows: [Window]) -> Window? {
     guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
     var value: CFTypeRef?
     let app = AXUIElementCreateApplication(pid)
@@ -139,7 +139,7 @@ func focusedWindow(on monitor: CGDirectDisplayID, in windows: [Window]) -> Windo
     let element = value as! AXUIElement
     guard let id = windowID(of: element) else { return nil }
     return windows.first {
-        $0.id == id && $0.pid == pid && display(containing: $0.center) == monitor
+        $0.id == id && $0.pid == pid
     }
 }
 
@@ -147,7 +147,8 @@ var previousVisit: MonitorVisit?
 
 func jump(from source: CGDirectDisplayID, to destination: MonitorVisit) {
     let windows = visibleWindows()
-    let origin = MonitorVisit(displayID: source, focusedWindow: focusedWindow(on: source, in: windows))
+    let focused = focusedWindow(in: windows).flatMap { display(containing: $0.center) == source ? $0 : nil }
+    let origin = MonitorVisit(displayID: source, focusedWindow: focused)
     guard CGWarpMouseCursorPosition(center(of: destination.displayID)) == .success else { return }
     CGAssociateMouseAndMouseCursorPosition(1)
     previousVisit = origin
@@ -170,14 +171,17 @@ func jumpBack() {
     jump(from: current, to: previousVisit)
 }
 
-func focusMonitor(_ direction: Direction) {
-    guard let currentDisplay = currentMonitor() else { return }
+func neighboringMonitor(from currentDisplay: CGDirectDisplayID, toward direction: Direction) -> CGDirectDisplayID? {
     let origin = arrangedCenter(of: currentDisplay)
-    let targetDisplay = activeDisplays()
+    return activeDisplays()
         .filter { $0 != currentDisplay }
         .compactMap { candidate in distance(from: origin, to: arrangedCenter(of: candidate), going: direction).map { (candidate, $0) } }
         .min { $0.1 < $1.1 }?.0
-    guard let targetDisplay else {
+}
+
+func focusMonitor(_ direction: Direction) {
+    guard let currentDisplay = currentMonitor() else { return }
+    guard let targetDisplay = neighboringMonitor(from: currentDisplay, toward: direction) else {
         log.notice("no monitor going \(String(describing: direction), privacy: .public)")
         return
     }
@@ -186,11 +190,13 @@ func focusMonitor(_ direction: Direction) {
 
 var tap: CFMachPort?
 var jumpBackKeyIsDown = false
+var workspaceKeysDown: Set<Int64> = []
 
 func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     let pass = Unmanaged.passUnretained(event)
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         jumpBackKeyIsDown = false
+        workspaceKeysDown.removeAll()
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         return pass
     }
@@ -212,13 +218,31 @@ func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
             }
         }
     }
-    let monitorKeys: [Direction]
-    switch modifiers {
-    case .maskControl: monitorKeys = [.up, .down]
-    case [.maskControl, .maskShift]: monitorKeys = [.left, .right]
-    default: monitorKeys = []
+    if workspaceKeysDown.contains(code) {
+        if type == .keyUp { workspaceKeysDown.remove(code) }
+        return nil
     }
-    guard leftControlHeld, let direction = monitorKeys.first(where: { $0.keyCode == code }) else { return pass }
+    if type == .keyDown, leftControlHeld,
+       event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
+       let direction = Direction.allCases.first(where: { $0.keyCode == code }),
+       WorkspaceMove.isAvailable {
+        let destination: WorkspaceMove.Destination?
+        switch modifiers {
+        case [.maskControl, .maskCommand] where direction == .left || direction == .right:
+            destination = .slot(direction)
+        case [.maskControl, .maskCommand, .maskShift]:
+            destination = .monitor(direction)
+        default:
+            destination = nil
+        }
+        if let destination {
+            workspaceKeysDown.insert(code)
+            DispatchQueue.main.async { WorkspaceMove.perform(destination) }
+            return nil
+        }
+    }
+    guard leftControlHeld, modifiers == [.maskControl, .maskShift],
+          let direction = Direction.allCases.first(where: { $0.keyCode == code }) else { return pass }
     if type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
         DispatchQueue.main.async { focusMonitor(direction) }
     }

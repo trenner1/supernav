@@ -8,7 +8,8 @@ RELEASE_IDENTITY ?=
 build:
 	./scripts/build-icon.sh
 	mkdir -p build/SuperNav.app/Contents/MacOS build/SuperNav.app/Contents/Resources
-	swiftc -O -swift-version 5 -sdk $(SDK) *.swift -o build/SuperNav.app/Contents/MacOS/SuperNav
+	xcrun clang -fmodules -O2 -isysroot "$(SDK)" -mmacosx-version-min=14.0 -c WorkspaceGesture.c -o build/WorkspaceGesture.o
+	swiftc -O -swift-version 5 -sdk "$(SDK)" *.swift build/WorkspaceGesture.o -o build/SuperNav.app/Contents/MacOS/SuperNav
 	cp Info.plist build/SuperNav.app/Contents/Info.plist
 	cp build/AppIcon.icns LICENSE build/SuperNav.app/Contents/Resources/
 	codesign --force --sign "$(IDENTITY)" build/SuperNav.app

@@ -32,13 +32,14 @@
     <rect x="113" y="62" width="130" height="76" rx="10" fill="url(#blue)"/>
     <rect x="113" y="176" width="130" height="76" rx="10" fill="url(#green)"/>
     <path d="M178 146 V 172" stroke="#ffffff" stroke-width="3" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-    <g transform="translate(72 268)" font-size="18" font-weight="600" fill="#ffffff" text-anchor="middle">
+    <g transform="translate(50 268)" font-size="18" font-weight="600" fill="#ffffff" text-anchor="middle">
       <use href="#key"/><text x="22" y="26">⌃</text>
-      <use href="#key" x="52"/><text x="74" y="26">↑</text>
-      <text x="118" y="26" font-weight="400" fill-opacity="0.6">or</text>
-      <use href="#key" x="140"/><text x="162" y="26">↓</text>
+      <use href="#key" x="52"/><text x="74" y="26">⇧</text>
+      <use href="#key" x="104"/><text x="126" y="26">↑</text>
+      <text x="170" y="26" font-weight="400" fill-opacity="0.6">or</text>
+      <use href="#key" x="192"/><text x="214" y="26">↓</text>
     </g>
-    <text x="178" y="328" text-anchor="middle" font-size="14" fill="#c9d3ff" fill-opacity="0.7">left Control</text>
+    <text x="178" y="328" text-anchor="middle" font-size="14" fill="#c9d3ff" fill-opacity="0.7">left Control + Shift</text>
   </g>
 
   <g transform="translate(422 32)">

@@ -14,8 +14,10 @@ xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp build/AppIcon.icns LICENSE "$app/Contents/Resources/"
 for arch in arm64 x86_64; do
+    xcrun clang -fmodules -O2 -isysroot "$SDK" -target "$arch-apple-macos14" \
+        -c WorkspaceGesture.c -o "$out/WorkspaceGesture-$arch.o"
     xcrun swiftc -O -swift-version 5 -sdk "$SDK" -target "$arch-apple-macos14" \
-        ./*.swift -o "$out/$arch"
+        ./*.swift "$out/WorkspaceGesture-$arch.o" -o "$out/$arch"
 done
 xcrun lipo -create -output "$app/Contents/MacOS/SuperNav" "$out/arm64" "$out/x86_64"
 cp Info.plist "$app/Contents/Info.plist"

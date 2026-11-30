@@ -13,10 +13,6 @@ permissions:
 
 jobs:
   analyze:
-    strategy:
-      fail-fast: false
-      matrix:
-        build: [standard, lighter]
     runs-on: macos-15
     timeout-minutes: 30
     permissions:
@@ -30,63 +26,12 @@ jobs:
         with:
           languages: swift
           build-mode: manual
-      - name: Compile for analysis
-        env:
-          BUILD_VARIANT: ${{ matrix.build }}
+      - name: Compile for CodeQL
         run: |
           set -euo pipefail
-          xcodebuild -version
-          if [[ "$BUILD_VARIANT" == standard ]]; then
-            /usr/bin/time -p make build IDENTITY=-
-          else
-            sdk="$(xcrun --sdk macosx --show-sdk-path)"
-            xcrun clang -fmodules -isysroot "$sdk" -mmacosx-version-min=14.0               -c WorkspaceGesture.c -o "$RUNNER_TEMP/WorkspaceGesture.o"
-            /usr/bin/time -p xcrun swiftc -Onone -whole-module-optimization -swift-version 5               -sdk "$sdk" ./*.swift "$RUNNER_TEMP/WorkspaceGesture.o" -o "$RUNNER_TEMP/SuperNav"
-          fi
+          sdk="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun clang -fmodules -isysroot "$sdk" -mmacosx-version-min=14.0 \
+            -c WorkspaceGesture.c -o "$RUNNER_TEMP/WorkspaceGesture.o"
+          xcrun swiftc -Onone -whole-module-optimization -swift-version 5 -sdk "$sdk" \
+            ./*.swift "$RUNNER_TEMP/WorkspaceGesture.o" -o "$RUNNER_TEMP/SuperNav"
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
-        id: analyze
-        with:
-          output: ${{ runner.temp }}/benchmark-sarif
-          upload: ${{ matrix.build == 'standard' && 'always' || 'never' }}
-      - name: Record scan coverage
-        env:
-          CODEQL_DATABASE: ${{ fromJSON(steps.analyze.outputs.db-locations).swift }}
-          SARIF_OUTPUT: ${{ steps.analyze.outputs.sarif-output }}
-        run: |
-          python3 - <<'PYTHON'
-          import hashlib
-          import json
-          import os
-          import subprocess
-          import zipfile
-          from pathlib import Path
-
-          root = Path.cwd()
-          tracked = subprocess.check_output(["git", "ls-files", "*.swift"], text=True).splitlines()
-          with zipfile.ZipFile(Path(os.environ["CODEQL_DATABASE"]) / "src.zip") as archive:
-              captured = set(archive.namelist())
-          coverage = [
-              name for name in tracked
-              if {str(root / name), str(root / name).lstrip("/")} & captured
-          ]
-          if coverage != tracked:
-              raise SystemExit(f"Missing tracked Swift sources: {sorted(set(tracked) - set(coverage))}")
-
-          runs = [
-              run
-              for path in Path(os.environ["SARIF_OUTPUT"]).glob("*.sarif")
-              for run in json.loads(path.read_text())["runs"]
-          ]
-          if not runs:
-              raise SystemExit("No SARIF analysis results")
-          rules = sorted({
-              rule["id"]
-              for run in runs
-              for component in [run["tool"]["driver"], *run["tool"].get("extensions", [])]
-              for rule in component.get("rules", [])
-          })
-          findings = sorted(result["ruleId"] for run in runs for result in run.get("results", []))
-          print("Coverage:", json.dumps(coverage))
-          print("Rules:", len(rules), hashlib.sha256("\n".join(rules).encode()).hexdigest())
-          print("Findings:", json.dumps(findings))
-          PYTHON

@@ -26,5 +26,12 @@ jobs:
         with:
           languages: swift
           build-mode: manual
-      - run: make build IDENTITY=-
+      - name: Compile for CodeQL
+        run: |
+          set -euo pipefail
+          sdk="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun clang -fmodules -isysroot "$sdk" -mmacosx-version-min=14.0 \
+            -c WorkspaceGesture.c -o "$RUNNER_TEMP/WorkspaceGesture.o"
+          xcrun swiftc -Onone -whole-module-optimization -swift-version 5 -sdk "$sdk" \
+            ./*.swift "$RUNNER_TEMP/WorkspaceGesture.o" -o "$RUNNER_TEMP/SuperNav"
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4

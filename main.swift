@@ -170,14 +170,17 @@ func jumpBack() {
     jump(from: current, to: previousVisit)
 }
 
-func focusMonitor(_ direction: Direction) {
-    guard let currentDisplay = currentMonitor() else { return }
+func neighboringMonitor(from currentDisplay: CGDirectDisplayID, toward direction: Direction) -> CGDirectDisplayID? {
     let origin = arrangedCenter(of: currentDisplay)
-    let targetDisplay = activeDisplays()
+    return activeDisplays()
         .filter { $0 != currentDisplay }
         .compactMap { candidate in distance(from: origin, to: arrangedCenter(of: candidate), going: direction).map { (candidate, $0) } }
         .min { $0.1 < $1.1 }?.0
-    guard let targetDisplay else {
+}
+
+func focusMonitor(_ direction: Direction) {
+    guard let currentDisplay = currentMonitor() else { return }
+    guard let targetDisplay = neighboringMonitor(from: currentDisplay, toward: direction) else {
         log.notice("no monitor going \(String(describing: direction), privacy: .public)")
         return
     }
@@ -186,11 +189,13 @@ func focusMonitor(_ direction: Direction) {
 
 var tap: CFMachPort?
 var jumpBackKeyIsDown = false
+var workspaceKeysDown: Set<Int64> = []
 
 func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     let pass = Unmanaged.passUnretained(event)
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         jumpBackKeyIsDown = false
+        workspaceKeysDown.removeAll()
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         return pass
     }
@@ -210,6 +215,28 @@ func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
                 DispatchQueue.main.async { jumpBack() }
                 return nil
             }
+        }
+    }
+    if workspaceKeysDown.contains(code) {
+        if type == .keyUp { workspaceKeysDown.remove(code) }
+        return nil
+    }
+    if WorkspaceMove.isArranging, type == .keyDown, leftControlHeld,
+       event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
+       let direction = Direction.allCases.first(where: { $0.keyCode == code }) {
+        let destination: WorkspaceMove.Destination?
+        switch modifiers {
+        case [.maskControl, .maskCommand] where direction == .left || direction == .right:
+            destination = .reorder(direction)
+        case [.maskControl, .maskCommand, .maskShift]:
+            destination = .display(direction)
+        default:
+            destination = nil
+        }
+        if let destination {
+            workspaceKeysDown.insert(code)
+            DispatchQueue.main.async { WorkspaceMove.perform(destination) }
+            return nil
         }
     }
     let monitorKeys: [Direction]

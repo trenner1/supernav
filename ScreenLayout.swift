@@ -183,6 +183,7 @@ final class MenuController: NSObject {
         let menu = NSMenu()
         menu.addItem(item("Arrange Screens…", #selector(showArrange)))
         menu.addItem(item("Use macOS Arrangement", #selector(resetLayout)))
+        menu.addItem(item("Arrange Workspaces…", #selector(arrangeWorkspaces)))
         menu.addItem(.separator())
         menu.addItem(item("Quit SuperNav", #selector(quit)))
         statusItem.menu = menu
@@ -212,6 +213,10 @@ final class MenuController: NSObject {
     @objc private func resetLayout() {
         ScreenLayout.reset()
         arrangeView.reload()
+    }
+
+    @objc private func arrangeWorkspaces() {
+        WorkspaceMove.beginArrangement()
     }
 
     @objc private func quit() {

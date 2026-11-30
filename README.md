@@ -27,6 +27,25 @@ Jump Back remembers the monitor and focused window you left on a SuperNav jump. 
 
 Right Control is left alone, so <kbd>⌃ right</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> still opens Mission Control and App Exposé.
 
+
+### Move a workspace
+
+Choose **Arrange Workspaces…** from SuperNav’s menu to open Mission Control,
+then hover over a Space thumbnail in the Spaces bar. If the bar is collapsed,
+move your pointer to the top edge of the display.
+
+| Keys | Action |
+| --- | --- |
+| <kbd>⌃ left</kbd> <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Move that Space one position left or right on its display |
+| <kbd>⌃ left</kbd> <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> / <kbd>↑</kbd> / <kbd>↓</kbd> | Move that Space to the end of the Spaces bar on the neighboring display |
+
+SuperNav uses your saved screen arrangement to choose the neighboring display.
+Cross-display moves require **Displays have separate Spaces** and at least two
+Spaces on the source display. Mission Control applies macOS's usual rules for
+moving Spaces. Keep the pointer still while the thumbnail moves. To keep a
+manual order, turn off **Automatically rearrange Spaces based on most recent
+use** in **System Settings → Desktop & Dock**.
+
 ## Install
 
 ### Homebrew

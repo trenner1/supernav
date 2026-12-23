@@ -34,4 +34,4 @@ jobs:
             -c WorkspaceGesture.c -o "$RUNNER_TEMP/WorkspaceGesture.o"
           xcrun swiftc -Onone -whole-module-optimization -swift-version 5 -sdk "$sdk" \
             ./*.swift "$RUNNER_TEMP/WorkspaceGesture.o" -o "$RUNNER_TEMP/SuperNav"
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
